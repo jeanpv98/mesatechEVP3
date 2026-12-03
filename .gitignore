@@ -1,0 +1,11 @@
+.env
+*.pem
+*.ppk
+target/
+node_modules/
+build/
+logs/
+*.log
+*.jsonl
+.idea/
+.vscode/

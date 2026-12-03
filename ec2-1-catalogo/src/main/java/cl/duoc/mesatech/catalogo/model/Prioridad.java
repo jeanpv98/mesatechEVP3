@@ -1,0 +1,25 @@
+package cl.duoc.mesatech.catalogo.model;
+
+import jakarta.persistence.*;
+import lombok.*;
+
+@Entity
+@Table(name = "prioridades")
+@Getter
+@Setter
+@NoArgsConstructor
+@AllArgsConstructor
+@Builder
+public class Prioridad {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(nullable = false, unique = true, length = 80)
+    private String nombre;
+
+    /** Nivel de urgencia: mientras mayor, mas urgente. */
+    @Column(nullable = false)
+    private Integer nivel;
+}

@@ -1,0 +1,16 @@
+name: mesatech-front
+
+services:
+  frontend:
+    build:
+      context: .
+      args:
+        REACT_APP_API_URL: ${REACT_APP_API_URL:?Falta REACT_APP_API_URL en .env}
+        REACT_APP_TENANT_ID: ${REACT_APP_TENANT_ID:?Falta REACT_APP_TENANT_ID en .env}
+        REACT_APP_CLIENT_ID: ${REACT_APP_CLIENT_ID:?Falta REACT_APP_CLIENT_ID en .env}
+        REACT_APP_API_CLIENT_ID: ${REACT_APP_API_CLIENT_ID:?Falta REACT_APP_API_CLIENT_ID en .env}
+    image: mesatech/frontend:1.0.0
+    container_name: frontend
+    restart: unless-stopped
+    ports:
+      - "80:80"

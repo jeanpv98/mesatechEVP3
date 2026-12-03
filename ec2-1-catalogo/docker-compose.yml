@@ -1,0 +1,13 @@
+name: mesatech-catalogo
+
+services:
+  ms-catalogo:
+    build: .
+    image: mesatech/ms-catalogo:1.0.0
+    container_name: ms-catalogo
+    restart: unless-stopped
+    env_file: .env
+    ports:
+      - "8082:8082"
+    volumes:
+      - ./logs:/app/logs      # operacion.jsonl queda en ./logs/

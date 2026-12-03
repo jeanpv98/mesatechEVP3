@@ -1,0 +1,8 @@
+{
+  "eventId": "demo-estado-continua-0001",
+  "tipoEvento": "ESTADO_CAMBIADO",
+  "fechaOperacion": "2026-12-01T15:06:00Z",
+  "solicitudId": 9004,
+  "estadoAnterior": "ASIGNADA",
+  "estadoNuevo": "EN_PROCESO"
+}

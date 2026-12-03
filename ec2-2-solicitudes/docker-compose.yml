@@ -1,0 +1,13 @@
+name: mesatech-solicitudes
+
+services:
+  ms-solicitudes:
+    build: .
+    image: mesatech/ms-solicitudes:1.0.0
+    container_name: ms-solicitudes
+    restart: unless-stopped
+    env_file: .env
+    ports:
+      - "8081:8081"
+    volumes:
+      - ./logs:/app/logs      # operacion.jsonl queda en ./logs/

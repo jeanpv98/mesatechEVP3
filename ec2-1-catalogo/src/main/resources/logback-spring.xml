@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<configuration>
+    <include resource="org/springframework/boot/logging/logback/defaults.xml"/>
+
+    <!-- Directorio de salida; en Docker se monta como ./logs -->
+    <property name="LOG_DIR" value="${LOG_DIR:-logs}"/>
+
+    <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder>
+            <pattern>${CONSOLE_LOG_PATTERN}</pattern>
+        </encoder>
+    </appender>
+
+    <!-- Registro operativo: una linea JSON por evento (ver OperacionLog) -->
+    <appender name="OPERACION_STDOUT" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder>
+            <pattern>%msg%n</pattern>
+        </encoder>
+    </appender>
+
+    <appender name="OPERACION_FILE" class="ch.qos.logback.core.FileAppender">
+        <file>${LOG_DIR}/operacion.jsonl</file>
+        <append>true</append>
+        <encoder>
+            <pattern>%msg%n</pattern>
+        </encoder>
+    </appender>
+
+    <root level="INFO">
+        <appender-ref ref="CONSOLE"/>
+    </root>
+
+    <logger name="operacion" level="INFO" additivity="false">
+        <appender-ref ref="OPERACION_FILE"/>
+        <appender-ref ref="OPERACION_STDOUT"/>
+    </logger>
+</configuration>

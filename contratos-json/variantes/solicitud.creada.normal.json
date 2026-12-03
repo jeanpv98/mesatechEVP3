@@ -1,0 +1,10 @@
+{
+  "eventId": "demo-creada-normal-0001",
+  "tipoEvento": "SOLICITUD_CREADA",
+  "fechaOperacion": "2026-12-01T15:01:00Z",
+  "solicitudId": 9003,
+  "categoriaId": 2,
+  "prioridadId": 1,
+  "prioridadNombre": "Baja",
+  "prioridadNivel": 1
+}

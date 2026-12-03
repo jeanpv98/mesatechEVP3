@@ -1,0 +1,5 @@
+body { background: #f5f7fa; }
+.navbar-brand small { font-weight: 400; opacity: .8; }
+.tabla-scroll { max-height: 420px; overflow: auto; }
+pre.json { background: #0f172a; color: #e2e8f0; border-radius: 6px; padding: 12px; font-size: 12px; max-height: 380px; overflow: auto; }
+.badge-estado { font-weight: 500; }

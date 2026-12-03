@@ -1,0 +1,44 @@
+# RabbitMQ del laboratorio (EP2): broker + panel web + contenedor que crea vhost, usuarios, exchange, cola y binding.
+name: mesatech-rabbitmq
+
+services:
+  rabbitmq:
+    image: rabbitmq:4.3-management
+    container_name: rabbitmq
+    hostname: rabbitmq-mesatech        # el nombre fija la carpeta de datos: no cambiarlo
+    restart: unless-stopped
+    ports:
+      - "5672:5672"                    # AMQP (microservicios)
+      - "15672:15672"                  # panel web (abrir solo a su IP)
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_ADMIN_USER:?Falta RABBITMQ_ADMIN_USER en .env}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_ADMIN_PASSWORD:?Falta RABBITMQ_ADMIN_PASSWORD en .env}
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 30s
+
+  # Crea (idempotente) el vhost, los usuarios con permisos minimos, el exchange, la cola y el binding. Luego termina.
+  rabbitmq-init:
+    image: alpine:3.20
+    container_name: rabbitmq-init
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    restart: "no"
+    environment:
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_ADMIN_USER: ${RABBITMQ_ADMIN_USER}
+      RABBITMQ_ADMIN_PASSWORD: ${RABBITMQ_ADMIN_PASSWORD}
+      RABBITMQ_PUBLICADOR_PASSWORD: ${RABBITMQ_PUBLICADOR_PASSWORD:?Falta RABBITMQ_PUBLICADOR_PASSWORD en .env}
+      RABBITMQ_CONSUMIDOR_PASSWORD: ${RABBITMQ_CONSUMIDOR_PASSWORD:?Falta RABBITMQ_CONSUMIDOR_PASSWORD en .env}
+    volumes:
+      - ./init-rabbitmq.sh:/init-rabbitmq.sh:ro
+    command: ["sh", "-c", "apk add --no-cache curl >/dev/null && sed 's/\\r$$//' /init-rabbitmq.sh > /tmp/init.sh && sh /tmp/init.sh"]
+
+volumes:
+  rabbitmq_data:

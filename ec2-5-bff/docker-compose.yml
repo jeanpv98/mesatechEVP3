@@ -1,0 +1,11 @@
+name: mesatech-bff
+
+services:
+  bff:
+    build: .
+    image: mesatech/bff:1.0.0
+    container_name: bff
+    restart: unless-stopped
+    env_file: .env
+    ports:
+      - "8080:8080"
