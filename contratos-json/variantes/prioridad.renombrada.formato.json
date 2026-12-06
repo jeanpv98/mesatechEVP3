@@ -1,8 +1,0 @@
-{
-  "eventId": "demo-prioridad-formato-0001",
-  "tipoEvento": "PRIORIDAD_RENOMBRADA",
-  "fechaOperacion": "2026-12-01T15:11:00Z",
-  "prioridadId": 3,
-  "nombreAnterior": "Alta",
-  "nombreNuevo": "  ALTA "
-}
