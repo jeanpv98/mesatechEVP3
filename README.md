@@ -1,12 +1,14 @@
-# MesaTech Cloud (DSY1107) – EP2 + EP3
+# MesaTech Cloud (DSY1107) – Evaluación 3
 
 Sistema de solicitudes con Catálogo y Solicitudes (Spring Boot 4.1.1, Java 21), BFF, Front React,
-RabbitMQ (EP2) y Apache Kafka (EP3), autenticación con Microsoft Entra ID, desplegado en **6 EC2** + **2 RDS** + **API Gateway** + **CloudFront**.
+RabbitMQ y Apache Kafka, autenticación con Microsoft Entra ID, desplegado en **6 EC2** + **2 RDS** + **API Gateway** (que también sirve el front por HTTPS).
+
+URL del sistema: https://nx0t5fph3d.execute-api.us-east-1.amazonaws.com/
 
 ## 1. Arquitectura
 
 ```
-Navegador ──HTTPS──> CloudFront ──HTTP:80──> EC2-6 Front (nginx, React+MSAL)
+Navegador ──HTTPS──> API Gateway (GET / y /{proxy+}, sin autorizador) ──HTTP:80──> EC2-6 Front (nginx, React+MSAL)
     │
     └─ Bearer JWT ─HTTPS─> API Gateway (HTTP API, JWT authorizer Entra) ──HTTP:8080──> EC2-5 BFF
                                                                    ├──8082──> EC2-1 Catálogo ──> RDS catalogo_db
@@ -22,26 +24,16 @@ Solicitudes/Catálogo ──Kafka──> EC2-3 Kafka (3 tópicos x 3 particiones
 | 3 Kafka (+Kafka UI) | `ec2-3-kafka` | 10.0.1.10 | 9092 / 8080 | solo para administrar |
 | 4 RabbitMQ | `ec2-4-rabbitmq` | 10.0.1.11 | 5672 / 15672 | solo para administrar |
 | 5 BFF | `ec2-5-bff` | 10.0.1.30 | 8080 | **Elastic IP** (destino de API Gateway) |
-| 6 Front | `ec2-6-front` | 10.0.1.40 | 80 | **Elastic IP** (origen de CloudFront) |
+| 6 Front | `ec2-6-front` | 10.0.1.40 | 80 | **Elastic IP** (destino de API Gateway) |
 
 VPC 10.0.0.0/16 · subred EC2 10.0.1.0/24 · RDS en 10.0.2.0/24 y 10.0.3.0/24 (un RDS por microservicio).
 Entre EC2 se usan IP privadas fijas (no cambian al reiniciar), por eso el sistema se puede demostrar desde cualquier PC sin tocar nada.
 **Si usa otras IP**, solo cambie el `.env` de cada EC2 (indicado abajo).
 
-Seguridad (Security Groups): Front 80 ← CloudFront · BFF 8080 abierto (API Gateway no tiene IP fija) · Catálogo 8082 y Solicitudes 8081 ← solo SG del BFF ·
-RabbitMQ 5672 ← SG Catálogo y Solicitudes, 15672 ← su IP · Kafka 9092 ← SG Catálogo y Solicitudes, 8080 (Kafka UI) ← su IP · RDS 3306 ← solo SG de su microservicio.
+Seguridad (Security Groups): Front 80 y BFF 8080 abiertos (API Gateway no tiene IP fija; el BFF exige JWT) · Catálogo 8082 y Solicitudes 8081 ← solo SG del BFF ·
+RabbitMQ 5672 ← SG Catálogo y Solicitudes, 15672 ← su IP · Kafka 9092 ← SG Catálogo y Solicitudes, 8080 (Kafka UI) ← su IP · RDS 3306 ← solo SG de su microservicio · SSH 22 ← cualquier origen, solo con la llave `.pem`.
 
-## 2. Prueba local (antes de AWS)
-
-```
-cd local
-copy .env.example .env      (editar las claves "cambiar_*")
-docker compose up -d --build
-```
-Front http://localhost:3000 · BFF :8080 · Kafka UI :8090 · RabbitMQ :15672.
-En Entra, la app debe tener `http://localhost:3000/` como redirect URI de tipo SPA.
-
-## 3. Despliegue en AWS – orden de arranque
+## 2. Despliegue en AWS – orden de arranque
 
 RDS → Kafka y RabbitMQ → Catálogo y Solicitudes → BFF → Front.
 
@@ -64,28 +56,24 @@ Qué editar en cada `.env`:
 
 Bases de datos: ejecute `sql/catalogo.sql` en el RDS de catálogo y `sql/solicitudes.sql` en el de solicitudes (crea BD y usuario de aplicación; cambie la clave dentro del script).
 
-Tras crear CloudFront: agregue `https://<id>.cloudfront.net/` como redirect URI tipo **SPA** en Entra y como origen permitido en CORS de API Gateway (el BFF queda con `CORS_ENABLED=false`).
+Front por HTTPS: en API Gateway agregue las rutas `GET /` (integración `http://<EIP-front>/`) y `GET /{proxy+}` (`http://<EIP-front>/{proxy}`) sin autorizador, y registre `https://<id>.execute-api.us-east-1.amazonaws.com/` (con barra final) como redirect URI tipo **SPA** en Entra. Front y API comparten origen, así que no se necesita CORS (`CORS_ENABLED=false` en el BFF). CloudFront no se usa: el rol del Learner Lab no permite crear distribuciones.
 Las instancias de AWS Learner Lab se detienen al cerrar la sesión; los contenedores usan `restart: unless-stopped` y vuelven solos al encender (respete el orden de arranque si algo falla).
 
-## 4. Pruebas
+## 3. Pruebas
 
-**EP2**: crear categoría (Administrador) → aparece en Solicitudes (`/v2/solicitudes/categorias-disponibles`); crear solicitud (Cliente); cambiar estado (Operador); comparar `/v1` y `/v2`; RabbitMQ UI muestra exchange `catalogo.exchange` y cola `solicitudes.catalogo.queue`.
+**RabbitMQ**: crear categoría (Administrador) → aparece en Solicitudes (`/v2/solicitudes/categorias-disponibles`); crear solicitud (Cliente); cambiar estado (Operador); comparar `/v1` y `/v2`; RabbitMQ UI muestra exchange `catalogo.exchange` y cola `solicitudes.catalogo.queue`.
 
-**EP3** (desde EC2-3 o EC2-5):
-```
-scripts/publicar-json.sh mesatech.solicitud.creada 9001 contratos-json/solicitud.creada.valido.json
-scripts/publicar-json.sh mesatech.solicitud.creada 9001 contratos-json/solicitud.creada.invalido.json   # -> DLT + log con campo/motivo
-scripts/generar-lote.sh creada 200 30               # carga para medir lag
-scripts/medir-lag.sh mesatech-seguimiento-atencion 2 > lag.csv
-scripts/asignaciones.sh ; scripts/buscar-evento.sh <eventId> ; scripts/estado.sh
-```
-Para provocar lag: `DELAY_CREADA_MS=500` y/o `CONCURRENCY_CREADA=1` en el `.env` de Solicitudes, `bash levantar.sh`, enviar lote y medir; luego subir concurrencia hasta 3 (= particiones) y repetir. Más de 3 consumidores por grupo no suman (3 particiones).
-Logs JSON: `logs/operacion.jsonl` en cada microservicio. Consultas SQL de evidencia: `sql/consultas-evidencia.sql`.
+**Kafka**: al crear una solicitud, cambiar su estado o renombrar una prioridad se publica el evento correspondiente; en Kafka UI (EC2 Kafka, puerto 8080) se ve el mensaje en su partición, y el consumidor guarda el resultado en `atencion_solicitud`, `historial_estado` o `revision_prioridad` del RDS dueño. Los eventos inválidos van al tópico `.dlt`.
+Logs JSON: `logs/operacion.jsonl` en cada microservicio.
 
-## 5. Versiones
+## 4. Versiones
 
 Java 21 (LTS) · Spring Boot 4.1.1 · Maven 3.9 (en Docker) · MySQL 8.x (RDS) · RabbitMQ 4.3 · Confluent Kafka/Zookeeper 7.9.0 · Kafka UI v0.7.2 · React 19 · Node 22 · nginx alpine.
 
-## 6. Nota de verificación
+## 5. Estado verificado
 
-El código Java no pudo compilarse en el entorno donde se generó (sin acceso a Maven Central): se revisó sintaxis, pero la primera compilación real ocurre en `docker compose build`. Si falla, envíe el error. El front sí compiló (`npm run build`) y los 7 `docker-compose.yml` validan con `docker compose config`.
+Todos los servicios se compilaron con `docker compose build` en sus EC2 y están probados de punta a punta (pruebas P1–P8 de mensajería con RabbitMQ y pruebas de eventos, validación, particiones, idempotencia y lag con Kafka). Detalle y evidencias: informe de la Evaluación 3 (Word).
+
+## 6. Detener y recuperar
+
+Detener: `docker compose stop` en cada EC2 (o detener las instancias desde la consola). Recuperar, en orden: RDS disponibles → Kafka y RabbitMQ → Catálogo y Solicitudes → BFF → Front. Los contenedores tienen `restart: unless-stopped` y vuelven solos al encender la EC2.
